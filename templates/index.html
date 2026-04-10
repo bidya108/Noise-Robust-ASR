@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceScribe AI</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Poppins", "Segoe UI", sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #eef2ff, #fdf2f8, #ecfeff);
+            color: #1f2937;
+            padding: 30px 18px;
+        }
+
+        .wrapper {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #8b5cf6, #ec4899);
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.25);
+            margin-bottom: 16px;
+        }
+
+        .hero h1 {
+            font-size: 52px;
+            font-weight: 800;
+            color: #111827;
+            margin-bottom: 12px;
+            letter-spacing: -1px;
+        }
+
+        .hero p {
+            font-size: 18px;
+            color: #4b5563;
+            max-width: 760px;
+            margin: auto;
+            line-height: 1.6;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.3fr 0.7fr;
+            gap: 24px;
+            margin-top: 28px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 28px;
+            padding: 28px;
+            box-shadow: 0 20px 45px rgba(31, 41, 55, 0.10);
+        }
+
+        .main-card h2,
+        .side-card h2 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: #111827;
+        }
+
+        .sub {
+            color: #6b7280;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 15px;
+        }
+
+        .section {
+            background: linear-gradient(135deg, #ffffff, #f9fafb);
+            border: 1px solid #eef2f7;
+            border-radius: 22px;
+            padding: 22px;
+            margin-bottom: 18px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
+        }
+
+        .section h3 {
+            font-size: 20px;
+            margin-bottom: 8px;
+            color: #111827;
+        }
+
+        .section p {
+            font-size: 14px;
+            color: #6b7280;
+            line-height: 1.6;
+            margin-bottom: 14px;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 14px;
+            border-radius: 16px;
+            border: 2px dashed #cbd5e1;
+            background: #f8fafc;
+            margin-bottom: 14px;
+            font-size: 14px;
+        }
+
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        button {
+            border: none;
+            border-radius: 16px;
+            padding: 13px 22px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.25s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px) scale(1.01);
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            color: white;
+            box-shadow: 0 12px 24px rgba(37, 99, 235, 0.22);
+        }
+
+        .record-btn {
+            background: linear-gradient(135deg, #ef4444, #f97316);
+            color: white;
+            box-shadow: 0 12px 24px rgba(239, 68, 68, 0.22);
+        }
+
+        .stop-btn {
+            background: linear-gradient(135deg, #10b981, #22c55e);
+            color: white;
+            box-shadow: 0 12px 24px rgba(34, 197, 94, 0.22);
+        }
+
+        .stop-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;   
+        }
+
+        .status {
+            margin-top: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #f8fafc, #eef2ff);
+            border: 1px solid #e5e7eb;
+            color: #374151;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        #loading {
+            display: none;
+            margin-top: 12px;
+            color: #7c3aed;
+            font-weight: 700;
+        }
+
+        audio {
+            margin-top: 14px;
+            width: 100%;
+            border-radius: 12px;
+        }
+
+        .result-box {
+            margin-top: 18px;
+            background: linear-gradient(135deg, #fefce8, #fff7ed);
+            border: 1px solid #fde68a;
+            border-radius: 22px;
+            padding: 20px;
+        }
+
+        .result-box h3 {
+            color: #92400e;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .result-box textarea {
+            width: 100%;
+            min-height: 180px;
+            border: none;
+            outline: none;
+            resize: vertical;
+            border-radius: 16px;
+            padding: 16px;
+            font-size: 15px;
+            line-height: 1.6;
+            background: rgba(255,255,255,0.85);
+            color: #1f2937;
+        }
+
+        .side-column {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        .stat {
+            border-radius: 20px;
+            padding: 18px;
+            color: white;
+        }
+
+        .stat.one {
+            background: linear-gradient(135deg, #8b5cf6, #6366f1);
+        }
+
+        .stat.two {
+            background: linear-gradient(135deg, #ec4899, #f97316);
+        }
+
+        .stat .label {
+            font-size: 13px;
+            opacity: 0.9;
+            margin-bottom: 8px;
+        }
+
+        .stat .value {
+            font-size: 26px;
+            font-weight: 800;
+        }
+
+        .bullet-list {
+            list-style: none;
+            margin-top: 10px;
+        }
+
+        .bullet-list li {
+            margin-bottom: 10px;
+            color: #4b5563;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .mini-note {
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.6;
+            margin-top: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .hero h1 {
+                font-size: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="hero">
+            <div class="tag">🎙 AI Speech Recognition Demo</div>
+            <h1>VoiceScribe AI</h1>
+            <p>
+                A bright, interactive speech-to-text demo built around your assistive ASR project for
+                scribe-free examination support and real-time voice transcription.
+            </p>
+        </div>
+
+        <div class="grid">
+            <div class="card main-card">
+                <h2>Try Live Transcription</h2>
+                <p class="sub">
+                    Upload a recording or speak directly into your microphone to generate instant text output.
+                </p>
+
+                <div class="section">
+                    <h3>Upload Audio File</h3>
+                    <p>Use a prepared clip for a clean and reliable demo experience.</p>
+                    <form method="POST" enctype="multipart/form-data">
+                        <input type="file" name="audio" accept=".wav,.mp3,.m4a,.ogg,.webm" required>
+                        <div class="btn-row">
+                            <button class="upload-btn" type="submit">Transcribe Uploaded File</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="section">
+                    <h3>Record from Microphone</h3>
+                    <p>Test live voice input directly from your browser for real-time ASR interaction.</p>
+
+                    <div class="btn-row">
+                        <button class="record-btn" type="button" onclick="startRecording()">Start Recording</button>
+                        <button class="stop-btn" type="button" onclick="stopRecording()" disabled id="stopBtn">Stop Recording</button>
+                    </div>
+
+                    <div class="status" id="status">Status: Idle</div>
+                    <div id="loading">Transcribing audio...</div>
+
+                    <audio id="audioPlayback" controls style="display:none;"></audio>
+
+                    <form id="recordForm" method="POST" enctype="multipart/form-data" style="display:none; margin-top: 16px;">
+                        <input type="file" id="recordedAudioInput" name="audio">
+                        <div class="btn-row">
+                            <button class="upload-btn" type="submit">Transcribe Recorded Audio</button>
+                        </div>
+                    </form>
+                </div>
+
+                {% if output %}
+                <div class="result-box">
+                    <h3>Transcription Result</h3>
+                    <textarea readonly>{{ output }}</textarea>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="side-column">
+                <div class="card side-card">
+                    <h2>Research Snapshot</h2>
+                    <p class="sub">
+                        Based on your ASR project for assistive exam applications.
+                    </p>
+
+                    <div class="stat-grid">
+                        <div class="stat one">
+                            <div class="label">Test WER</div>
+                            <div class="value">4.15%</div>
+                        </div>
+                        <div class="stat two">
+                            <div class="label">Accuracy</div>
+                            <div class="value">95.85%</div>
+                        </div>
+                    </div>
+
+                    <div class="mini-note">
+                        These benchmark numbers are from your research pipeline. Live microphone output can vary depending on accent, speaking speed, and background noise.
+                    </div>
+                </div>
+
+                <div class="card side-card">
+                    <h2>Why This Matters</h2>
+                    <ul class="bullet-list">
+                        <li>Supports accessible speech-to-text interaction for assistive scenarios</li>
+                        <li>Shows a practical bridge between research results and live user experience</li>
+                        <li>Useful for portfolio demos, academic presentation, and project showcase</li>
+                    </ul>
+                </div>
+
+                <div class="card side-card">
+                    <h2>Best Demo Tips</h2>
+                    <ul class="bullet-list">
+                        <li>Speak clearly and avoid rushing</li>
+                        <li>Keep recordings short for cleaner output</li>
+                        <li>Use upload mode for more stable examples</li>
+                        <li>Use mic mode to show live interaction</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+
+        document.querySelectorAll("form").forEach(form => {
+            form.addEventListener("submit", () => {
+                const loading = document.getElementById("loading");
+                if (loading) loading.style.display = "block";
+            });
+        });
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = event => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    const recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+                    const audioUrl = URL.createObjectURL(recordedBlob);
+
+                    const audioPlayback = document.getElementById("audioPlayback");
+                    audioPlayback.src = audioUrl;
+                    audioPlayback.style.display = "block";
+
+                    const file = new File([recordedBlob], "recorded_audio.webm", { type: "audio/webm" });
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+
+                    const recordedAudioInput = document.getElementById("recordedAudioInput");
+                    recordedAudioInput.files = dataTransfer.files;
+
+                    document.getElementById("recordForm").style.display = "block";
+                    document.getElementById("status").innerText = "Status: Recording complete. Ready to transcribe.";
+                };
+
+                mediaRecorder.start();
+                document.getElementById("status").innerText = "Status: Recording...";
+                document.getElementById("stopBtn").disabled = false;
+            } catch (error) {
+                document.getElementById("status").innerText = "Status: Microphone access denied or unavailable.";
+                console.error(error);
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+                document.getElementById("stopBtn").disabled = true;
+            }
+        }
+    </script>
+</body>
+</html>
