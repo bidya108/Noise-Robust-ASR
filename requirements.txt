@@ -1,0 +1,10 @@
+flask
+gunicorn
+torch
+torchaudio
+librosa
+soundfile
+noisereduce
+pyctcdecode
+huggingface_hub
+kenlm

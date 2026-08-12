@@ -175,7 +175,7 @@ def main():
         pin_memory=False,
     )
 
-    # keep feature extractor frozen first
+    #feature extractor freeze
     if hasattr(model, "feature_extractor"):
         for p in model.feature_extractor.parameters():
             p.requires_grad = False

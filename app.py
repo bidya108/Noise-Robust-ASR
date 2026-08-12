@@ -1,47 +1,46 @@
 from flask import Flask, render_template, request
 import os
-import re
-import tempfile
 import subprocess
-from collections import Counter
+import tempfile
 
-import whisper
+import torch
+import torchaudio
 import librosa
 import soundfile as sf
 import noisereduce as nr
+from huggingface_hub import hf_hub_download
+from pyctcdecode import build_ctcdecoder
 
 app = Flask(__name__)
 
-# ----------------------------
-# Model loading
-# ----------------------------
-# Use "small" for better quality than "base"
-# If too slow on your laptop, change back to "base"
-model = whisper.load_model("base")
+# ---- Load model + decoder once at startup ----
+checkpoint_path = hf_hub_download(
+    repo_id="bidya003/wav2vec2-noisy-asr",
+    filename="w2v2_best.pt"
+)
+
+bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
+model = bundle.get_model()
+model.load_state_dict(torch.load(checkpoint_path, map_location="cpu"))
+model.eval()
+
+labels = bundle.get_labels()
+decoder_labels = list(labels)
+decoder_labels[0] = ""
+
+lm_path = "datasets/5gram.bin"
+
+decoder = build_ctcdecoder(decoder_labels, kenlm_model_path=lm_path)
 
 
-# ----------------------------
-# Audio utilities
-# ----------------------------
 def convert_to_wav_if_needed(input_path: str) -> str:
     ext = os.path.splitext(input_path)[1].lower()
-
     if ext == ".wav":
         return input_path
 
     wav_path = input_path + ".wav"
-
-    command = [
-        "ffmpeg",
-        "-y",
-        "-i", input_path,
-        "-ar", "16000",
-        "-ac", "1",
-        wav_path
-    ]
-
     subprocess.run(
-        command,
+        ["ffmpeg", "-y", "-i", input_path, "-ar", "16000", "-ac", "1", wav_path],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
@@ -49,155 +48,24 @@ def convert_to_wav_if_needed(input_path: str) -> str:
     return wav_path
 
 
-def normalize_audio(input_path: str) -> str:
-    y, sr = librosa.load(input_path, sr=16000, mono=True)
-
-    # normalize volume safely
-    max_val = max(abs(y)) if len(y) > 0 else 0
-    if max_val > 0:
-        y = y / max_val
-
-    output_path = input_path.replace(".wav", "_norm.wav")
-    sf.write(output_path, y, sr)
-    return output_path
-
-
-def denoise_audio(input_path: str) -> str:
-    y, sr = librosa.load(input_path, sr=16000, mono=True)
-
-    reduced = nr.reduce_noise(
-        y=y,
-        sr=sr,
-        prop_decrease=1.0
-    )
-
-    output_path = input_path.replace(".wav", "_clean.wav")
-    sf.write(output_path, reduced, sr)
-    return output_path
-
-
-# ----------------------------
-# Text cleaning utilities
-# ----------------------------
-def remove_long_repetitions(text: str) -> str:
-    words = text.split()
-    if not words:
-        return text
-
-    cleaned = []
-    repeat_count = 0
-
-    for i, word in enumerate(words):
-        if i > 0 and word.lower() == words[i - 1].lower():
-            repeat_count += 1
-        else:
-            repeat_count = 0
-
-        # allow at most 1 duplicate, remove longer loops
-        if repeat_count < 1:
-            cleaned.append(word)
-
-    return " ".join(cleaned)
-
-
-def remove_repeated_phrases(text: str) -> str:
-    # remove repeated short phrases like "I am sorry I am sorry I am sorry"
-    text = re.sub(r'\b(.{1,40}?)\b(?:\s+\1\b){2,}', r'\1', text, flags=re.IGNORECASE)
-    return text
-
-
-def clean_text(text: str) -> str:
-    text = text.strip()
-
-    # remove weird characters but keep punctuation
-    text = re.sub(r"[^a-zA-Z0-9\s.,!?'\-]", " ", text)
-
-    # collapse spaces
-    text = re.sub(r"\s+", " ", text).strip()
-
-    text = remove_long_repetitions(text)
-    text = remove_repeated_phrases(text)
-
-    # collapse spaces again after regex cleanup
-    text = re.sub(r"\s+", " ", text).strip()
-
-    return text
-
-
-def looks_like_garbage(text: str) -> bool:
-    if not text or len(text.split()) < 2:
-        return True
-
-    words = text.lower().split()
-    counts = Counter(words)
-    most_common_count = counts.most_common(1)[0][1]
-
-    # too much repetition
-    if most_common_count / max(len(words), 1) > 0.25:
-        return True
-
-    return False
-
-
-def domain_autocorrect(text: str) -> str:
-    replacements = {
-        "goddess": "Scottish",
-        "integeral": "integral",
-        "matrics": "matrix",
-        "calculas": "calculus",
-        "statastics": "statistics",
-    }
-
-    words = text.split()
-    corrected = [replacements.get(w.lower(), w) for w in words]
-    return " ".join(corrected)
-
-
-# ----------------------------
-# Main transcription pipeline
-# ----------------------------
 def transcribe(audio_path: str) -> str:
-    temp_files = []
+    wav_path = convert_to_wav_if_needed(audio_path)
 
-    try:
-        wav_path = convert_to_wav_if_needed(audio_path)
-        if wav_path != audio_path:
-            temp_files.append(wav_path)
+    y, sr = librosa.load(wav_path, sr=16000, mono=True)
+    y = nr.reduce_noise(y=y, sr=sr, prop_decrease=1.0)
 
-        norm_path = normalize_audio(wav_path)
-        temp_files.append(norm_path)
+    wav = torch.tensor(y, dtype=torch.float32).unsqueeze(0)
+    wav_lens = torch.tensor([wav.shape[1]])
 
-        clean_path = denoise_audio(norm_path)
-        temp_files.append(clean_path)
+    with torch.no_grad():
+        out, out_lens = model(wav, wav_lens)
+        out = out.log_softmax(dim=-1)
+        probs = out.exp().numpy()
 
-        result = model.transcribe(
-            clean_path,
-            language="en",
-            temperature=0.0,
-            no_speech_threshold=0.8,
-            logprob_threshold=-1.0,
-            condition_on_previous_text=False,
-            fp16=False
-        )
-
-        text = result.get("text", "").strip()
-        text = clean_text(text)
-        text = domain_autocorrect(text)
-
-        if looks_like_garbage(text):
-            return "The audio is too noisy or unclear for reliable transcription. Please speak closer to the microphone or use a cleaner recording."
-
-        return text
-
-    finally:
-        for f in temp_files:
-            if os.path.exists(f):
-                os.remove(f)
+    decoded = decoder.decode(probs[0][: int(out_lens[0])])
+    return decoded.lower().strip()
 
 
-# ----------------------------
-# Routes
-# ----------------------------
 @app.route("/", methods=["GET", "POST"])
 def index():
     output = ""

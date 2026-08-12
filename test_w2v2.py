@@ -6,7 +6,6 @@ from torch.utils.data import DataLoader
 from src.data.dataset_wave import ASRWaveDataset
 from src.utils.metrics import wer, norm_text
 
-
 def collate_fn(batch):
     wavs, texts = zip(*batch)
 
