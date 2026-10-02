@@ -1,177 +1,273 @@
-# 🎙️ Noise-Robust ASR — Wav2Vec2 + CTC
+# Noise-Robust Automatic Speech Recognition
 
-> End-to-end Automatic Speech Recognition fine-tuned on LibriSpeech · **4.15% WER on test set**
+A speech recognition project focused on improving transcription from noisy audio using a fine-tuned Wav2Vec2 model with CTC decoding and a language model.
 
----
+The project includes synthetic noisy-audio generation, speech transcription, noise reduction, CTC decoding, and a Flask-based web interface for uploading audio files and obtaining transcriptions.
 
 ## Overview
 
-This project implements a complete Automatic Speech Recognition (ASR) pipeline using a pretrained **Wav2Vec2** model fine-tuned with **Connectionist Temporal Classification (CTC)** loss. The system takes raw `.flac` audio, transcribes it using beam-search decoding, and is evaluated on LibriSpeech metadata splits.
+The system takes an audio file as input, prepares the audio for speech recognition, applies noise reduction, and uses a Wav2Vec2-based ASR model to generate a text transcription.
 
-The focus is on building a clean, production-ready ASR pipeline — with proper transcript normalization, efficient batching, gradient accumulation, checkpointing, and decoding via `pyctcdecode`.
+A CTC decoder with a 5-gram language model is used to improve the final transcription.
 
----
+## How It Works
 
-## Results
-
-| Split | Samples | WER     |
-|-------|---------|---------|
-| Train | 28,538  | —       |
-| Dev   | 2,703   | 4.21%   |
-| Test  | 2,620   | **4.15%** |
-
----
-
-## Sample Predictions
-
-```
-REF: the streets were narrow and unpaved but very fairly clean
-HYP: the streets were narrow and unpaved but very fairly clean
-
-REF: each feature was finished eyelids eyelashes and ears being almost invariably perfect
-HYP: each feature was finished eyelids eyelashes and ears being almost invariably perfect
-
-REF: even in middle age they were still comely and the old grey haired women at their cottage doors had a dignity not to say majesty of their own
-HYP: even in middle age they were still comely and the old great haired women at their cottage doors had a dignity not to say majesty of their own
-```
-
----
-
-## Features
-
-- End-to-end ASR directly from raw waveforms
-- Pretrained **Wav2Vec2-Base-960h** (Facebook AI) backbone
-- CTC loss for sequence-to-sequence training
-- Beam search decoding via **pyctcdecode**
-- Warmup + Cosine Decay learning rate schedule
-- Gradient accumulation for memory-efficient training
-- Best/last checkpoint saving
-- Transcript normalization pipeline
-
----
-
-## Project Structure
-
-```
-noise_robust_asr/
+```text
+Audio Input
+     │
+     ▼
+Convert to 16 kHz Mono Audio
+     │
+     ▼
+Noise Reduction
+     │
+     ▼
+Wav2Vec2 ASR Model
+     │
+     ▼
+CTC Probabilities
+     │
+     ▼
+CTC + 5-Gram Language Model Decoder
+     │
+     ▼
+Final Transcription
+Features
+Wav2Vec2-based automatic speech recognition
+Synthetic noisy-audio dataset generation
+Audio conversion to 16 kHz mono format
+Noise reduction before transcription
+CTC-based decoding
+5-gram language model integration
+Flask web application for audio upload
+Support for audio files that require conversion through FFmpeg
+Model checkpoint hosted on Hugging Face
+Demo audio files for testing the transcription system
+Tech Stack
+Programming
+Python
+Speech Recognition
+Wav2Vec2
+CTC decoding
+PyTorch
+Torchaudio
+Audio Processing
+Librosa
+SoundFile
+NoiseReduce
+FFmpeg
+Language Model Decoding
+pyctcdecode
+KenLM 5-gram language model
+Web Application
+Flask
+Model Hosting
+Hugging Face Hub
+Project Structure
+Noise-Robust-ASR/
+│
+├── app.py
+├── create_noisy_dataset.py
+├── generate_audio.py
+├── accuracy_plot.py
+├── confusion_matrix.py
+│
 ├── datasets/
-│   ├── meta_train_fullpath.txt
-│   ├── meta_dev_fullpath.txt
-│   └── meta_test_fullpath.txt
-├── src/
-│   ├── data/
-│   │   └── dataset_wave.py
-│   └── utils/
-│       ├── metrics.py
-│       └── text.py
-├── artifacts/
-│   └── checkpoints/        # not included in repo
-├── train_w2v2.py
-├── test_w2v2.py
-├── requirements.txt
-└── README.md
-```
+│   ├── noisy_audio/
+│   └── 5gram.bin
+│
+├── templates/
+│   └── index.html
+│
+└── demo_audio/
+Noisy Dataset Generation
 
----
+The project includes a script for creating synthetic noisy speech data.
 
-## Training Configuration
+The script:
 
-| Parameter            | Value                     |
-|----------------------|---------------------------|
-| Base Model           | WAV2VEC2_ASR_BASE_960H    |
-| Loss                 | CTC                       |
-| Optimizer            | AdamW                     |
-| Learning Rate        | 2e-5                      |
-| Scheduler            | Warmup + Cosine Decay     |
-| Epochs               | Up to 25 (early stopping) |
-| Batch Size           | 3                         |
-| Gradient Accumulation| 6 steps                   |
-| Max Audio Length     | 22 seconds                |
-| Sample Rate          | 16 kHz (mono)             |
+Loads clean speech audio.
+Resamples the audio to 16 kHz.
+Loads a noise recording.
+Adjusts the noise length to match the speech.
+Mixes the speech and noise.
+Normalizes the resulting waveform.
+Saves the noisy audio.
+Creates a metadata file containing the noisy-audio path and corresponding transcription.
 
----
+The current implementation uses a fixed noise recording and a fixed mixing factor.
 
-## Setup
+Clean Speech + Noise
+        │
+        ▼
+Synthetic Noisy Audio
+        │
+        ▼
+Saved Dataset + Metadata
+Speech Recognition Pipeline
 
-### 1. Clone the repo
+The Flask application loads the trained Wav2Vec2 checkpoint when the application starts.
 
-```bash
-git clone https://github.com/YOUR_USERNAME/noise-robust-asr.git
-cd noise-robust-asr
-```
+For an uploaded audio file, the system:
 
-### 2. Install dependencies
+Receives the audio through the web interface.
+Converts non-WAV files to WAV when required.
+Resamples the audio to 16 kHz and converts it to mono.
+Applies noise reduction.
+Passes the waveform through the Wav2Vec2 model.
+Obtains CTC output probabilities.
+Decodes the output using a CTC decoder with a 5-gram language model.
+Returns the final transcription.
+Web Application
 
-```bash
+The project includes a Flask interface where users can upload an audio file and receive its transcription.
+
+The application supports audio formats that can be converted using FFmpeg.
+
+Example workflow:
+
+Upload Audio
+     │
+     ▼
+Audio Preprocessing
+     │
+     ▼
+Noise Reduction
+     │
+     ▼
+Wav2Vec2 Inference
+     │
+     ▼
+Language Model Decoding
+     │
+     ▼
+Transcription
+Model
+
+The application uses a Wav2Vec2 ASR model based on the WAV2VEC2_ASR_BASE_960H architecture.
+
+A trained model checkpoint is loaded from the Hugging Face repository:
+
+bidya003/wav2vec2-noisy-asr
+
+The checkpoint is loaded into the Wav2Vec2 model before inference.
+
+Evaluation
+
+The project contains scripts for generating evaluation visualizations, including:
+
+ASR system accuracy comparison
+Word-level confusion matrix
+End-to-end transcription latency distribution
+
+The current visualization scripts are included as part of the project analysis and demonstration.
+
+The accuracy comparison and confusion-matrix examples should be treated as illustrative evaluation visualizations until they are regenerated directly from a complete model evaluation pipeline.
+
+The latency visualization represents observed demo transcription timings and should not be considered a large-scale performance benchmark.
+
+Evaluation Figures
+Accuracy Comparison
+
+Compares the example accuracy values used for the ASR system visualization.
+
+Confusion Matrix
+
+Shows example word-level transcription differences between reference and predicted words.
+
+End-to-End Transcription Latency
+
+Shows the observed distribution of transcription latency for the tested audio samples.
+
+Demo
+
+The project includes sample audio files that can be used to test the transcription system.
+
+The Flask application provides a simple interface for uploading an audio file and viewing the generated transcription.
+
+Setup
+
+Clone the repository and install the required Python packages.
+
+Example:
+
+git clone https://github.com/bidya108/Noise-Robust-ASR.git
+cd Noise-Robust-ASR
+
+Create a virtual environment:
+
+python -m venv .venv
+source .venv/bin/activate
+
+Install the required dependencies:
+
 pip install -r requirements.txt
-```
 
-Or manually:
+FFmpeg is also required for converting uploaded audio files when necessary.
 
-```bash
-pip install torch torchaudio pyctcdecode numpy librosa soundfile
-```
+Running the Application
 
-### 3. Download the dataset
+Start the Flask application:
 
-This repo does not include audio data due to size. Download LibriSpeech from:
+python app.py
 
-👉 https://www.openslr.org/12/
+The application will start the local Flask server.
 
-Place audio under `datasets/librispeech/` and generate the metadata files:
+Open the displayed local address in a browser and upload an audio file to test transcription.
 
-```
-datasets/
-├── meta_train_fullpath.txt
-├── meta_dev_fullpath.txt
-└── meta_test_fullpath.txt
-```
+Creating Noisy Audio
 
-Each file should follow this format:
+The noisy dataset can be generated using:
 
-```
-/path/to/audio.flac|transcript text here
-```
+python create_noisy_dataset.py
 
----
+The script creates the noisy audio files and corresponding metadata required by the project.
 
-## Usage
+Example
 
-### Train
+Input:
 
-```bash
-python train_w2v2.py
-```
+Audio recording containing speech
 
-### Evaluate
+Processing:
 
-```bash
-python test_w2v2.py
-```
+Audio
+  ↓
+16 kHz Mono Conversion
+  ↓
+Noise Reduction
+  ↓
+Wav2Vec2
+  ↓
+CTC + 5-Gram Decoder
 
----
+Output:
 
-## Tech Stack
+Transcribed speech text
+Project Goal
 
-- [PyTorch](https://pytorch.org/)
-- [Torchaudio](https://pytorch.org/audio/)
-- [Wav2Vec2 (Hugging Face / Facebook AI)](https://huggingface.co/facebook/wav2vec2-base-960h)
-- [pyctcdecode](https://github.com/kensho-technologies/pyctcdecode)
-- [Librosa](https://librosa.org/)
-- [SoundFile](https://pysoundfile.readthedocs.io/)
+The project explores the use of deep learning-based speech recognition for audio affected by noise.
 
----
+It combines:
 
-## Roadmap
+Speech preprocessing
+Synthetic noise generation
+Wav2Vec2
+CTC decoding
+Language model integration
+Audio processing
+Web-based inference
 
-- [ ] Integrate KenLM language model for improved beam search decoding
-- [ ] Add noise augmentation (SpecAugment, background noise mixing)
-- [ ] Evaluate on full test set with official LibriSpeech benchmark
-- [ ] Real-time ASR demo using Streamlit or Flask
-- [ ] Model export and deployment via API
+The goal is to provide a practical speech-to-text system that can process noisy audio and return readable transcriptions through a simple web interface.
 
----
+Future Improvements
+Evaluate the model on a larger and independently prepared test set
+Calculate WER and CER directly from model predictions
+Generate evaluation plots automatically from actual model outputs
+Test multiple noise types and noise levels
+Compare performance across different SNR conditions
+Expand the latency evaluation with a larger number of audio samples
+Improve deployment configuration for production use
+Author
 
-## Author
-
-Built as a deep learning speech recognition project — fine-tuning Wav2Vec2 with CTC loss for robust, accurate transcription on LibriSpeech.
+Bidya Bharati Panda
